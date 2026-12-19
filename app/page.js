@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { upload } from '@vercel/blob/client';
 
 const COUPLE = process.env.NEXT_PUBLIC_COUPLE || 'Juliana Masicap';
-const DATE = process.env.NEXT_PUBLIC_DATE || '';
+const DATE   = process.env.NEXT_PUBLIC_DATE   || '';
 
 function ago(ts) {
   const m = Math.floor((Date.now() - ts) / 60000);
@@ -13,34 +13,34 @@ function ago(ts) {
   return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
 }
 
-// Shrink big phone photos before upload so it's fast on venue wifi
 async function shrink(file) {
   if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
   try {
     const bmp = await createImageBitmap(file);
     const s = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * s);
+    c.width  = Math.round(bmp.width  * s);
     c.height = Math.round(bmp.height * s);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
     return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
-  } catch {
-    return file;
-  }
+  } catch { return file; }
 }
 
 function Media({ item, ...p }) {
-  return item.type === 'video' ? <video src={item.url} muted playsInline {...p} /> : <img src={item.url} alt="" loading="lazy" {...p} />;
+  return item.type === 'video'
+    ? <video src={item.url} muted playsInline {...p} />
+    : <img src={item.url} alt="" loading="lazy" {...p} />;
 }
 
 export default function Home() {
-  const [posts, setPosts] = useState([]);
-  const [count, setCount] = useState(0);
-  const [open, setOpen] = useState(false);
-  const [lb, setLb] = useState(null); // {post, i}
-  const [toast, setToast] = useState('');
-  const [liked, setLiked] = useState({});
+  const [posts,  setPosts]  = useState([]);
+  const [count,  setCount]  = useState(0);
+  const [open,   setOpen]   = useState(false);
+  const [lb,     setLb]     = useState(null);
+  const [toast,  setToast]  = useState('');
+  const [liked,  setLiked]  = useState({});
+  const [delTarget, setDelTarget] = useState(null); // post id pending deletion
 
   const load = useCallback(async () => {
     const r = await fetch('/api/posts', { cache: 'no-store' });
@@ -67,17 +67,22 @@ export default function Home() {
     fetch(`/api/posts/${id}/like`, { method: 'POST' });
   }
 
+  function showToast(msg) {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3500);
+  }
+
   return (
     <>
       <section className="hero">
         <h1>{COUPLE}</h1>
         <div className="date">CHRISTENING{DATE ? ' · ' + DATE.toUpperCase() : ''}</div>
-        <div className="count">{count} photo{count !== 1 ? 's' : ''} shared 🌸</div>
-        <button className="cta" onClick={() => setOpen(true)}>📷 Share your photos</button>
+        <div className="count">{count} photo{count !== 1 ? 's' : ''} shared</div>
+        <button className="cta" onClick={() => setOpen(true)}>Share your photos</button>
       </section>
 
       <main className="wrap">
-        {!posts.length && <div className="empty">No photos yet — be the first to share one! 🌸</div>}
+        {!posts.length && <div className="empty">No photos yet — be the first to share one.</div>}
         {posts.map((p) => (
           <article className="post" key={p.id}>
             <div className="post-h">
@@ -88,14 +93,21 @@ export default function Home() {
               {p.items.slice(0, 4).map((it, i) => (
                 <div key={it.url} onClick={() => setLb({ post: p, i })}>
                   <Media item={it} />
-                  {i === 3 && p.items.length > 4 && <div className="more">+{p.items.length - 4}</div>}
+                  {i === 3 && p.items.length > 4 && (
+                    <div className="more">+{p.items.length - 4}</div>
+                  )}
                 </div>
               ))}
             </div>
             {p.message && <div className="msg">{p.message}</div>}
-            <button className={`like ${liked[p.id] ? 'on' : ''}`} onClick={() => like(p.id)}>
-              {liked[p.id] ? '♥' : '♡'} {p.likes}
-            </button>
+            <div className="post-actions">
+              <button className={`like ${liked[p.id] ? 'on' : ''}`} onClick={() => like(p.id)}>
+                {liked[p.id] ? '♥' : '♡'} {p.likes}
+              </button>
+              <button className="delete-btn" onClick={() => setDelTarget(p.id)}>
+                Delete
+              </button>
+            </div>
           </article>
         ))}
       </main>
@@ -105,10 +117,21 @@ export default function Home() {
           onClose={() => setOpen(false)}
           onDone={(n) => {
             setOpen(false);
-            setToast(`Thank you for sharing! Your ${n} photo${n > 1 ? 's are' : ' is'} in the album.`);
-            setTimeout(() => setToast(''), 4000);
+            showToast(`Thank you! Your ${n} photo${n > 1 ? 's are' : ' is'} in the album.`);
             load();
           }}
+        />
+      )}
+
+      {delTarget && (
+        <DeleteModal
+          onCancel={() => setDelTarget(null)}
+          onDeleted={() => {
+            setPosts((ps) => ps.filter((p) => p.id !== delTarget));
+            setDelTarget(null);
+            showToast('Post deleted.');
+          }}
+          postId={delTarget}
         />
       )}
 
@@ -118,9 +141,54 @@ export default function Home() {
   );
 }
 
+function DeleteModal({ postId, onCancel, onDeleted }) {
+  const [pass, setPass]   = useState('');
+  const [busy, setBusy]   = useState(false);
+  const [err,  setErr]    = useState('');
+
+  async function confirm() {
+    if (!pass) { setErr('Enter the admin password.'); return; }
+    setBusy(true); setErr('');
+    const r = await fetch(`/api/posts/${postId}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-password': pass },
+    });
+    setBusy(false);
+    if (r.ok) { onDeleted(); }
+    else {
+      const d = await r.json();
+      setErr(d.error === 'Unauthorized' ? 'Wrong password.' : (d.error || 'Delete failed.'));
+    }
+  }
+
+  return (
+    <div className="modal-bg" onClick={onCancel}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <h3>Delete post?</h3>
+        <p>Enter the admin password to permanently remove this post and its photos.</p>
+        <input
+          type="password"
+          placeholder="Admin password"
+          value={pass}
+          onChange={(e) => setPass(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && confirm()}
+          autoFocus
+        />
+        {err && <div className="err">{err}</div>}
+        <div className="modal-actions">
+          <button className="btn-cancel" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button className="btn-confirm" onClick={confirm} disabled={busy}>
+            {busy ? 'Deleting…' : 'Delete'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Lightbox({ lb, setLb }) {
   const { post, i } = lb;
-  const n = post.items.length;
+  const n  = post.items.length;
   const go = (d) => setLb({ post, i: (i + d + n) % n });
   return (
     <div className="lb" onClick={() => setLb(null)}>
@@ -129,7 +197,9 @@ function Lightbox({ lb, setLb }) {
         {post.items[i].type === 'video'
           ? <video src={post.items[i].url} controls autoPlay playsInline />
           : <img src={post.items[i].url} alt="" />}
-        <p style={{ fontSize: 13, opacity: .8 }}>Shared by {post.name} · {i + 1} of {n}</p>
+        <p style={{ fontSize: 13, opacity: .7 }}>
+          Shared by {post.name} · {i + 1} of {n}
+        </p>
       </div>
       {n > 1 && <>
         <button className="nav" style={{ left: 10 }} onClick={(e) => { e.stopPropagation(); go(-1); }}>‹</button>
@@ -140,12 +210,12 @@ function Lightbox({ lb, setLb }) {
 }
 
 function UploadSheet({ onClose, onDone }) {
-  const [files, setFiles] = useState([]);
-  const [name, setName] = useState('');
+  const [files,   setFiles]   = useState([]);
+  const [name,    setName]    = useState('');
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(0);
-  const [err, setErr] = useState('');
+  const [busy,    setBusy]    = useState(false);
+  const [done,    setDone]    = useState(0);
+  const [err,     setErr]     = useState('');
   const input = useRef();
 
   const previews = files.map((f) => ({ f, url: URL.createObjectURL(f) }));
@@ -156,7 +226,10 @@ function UploadSheet({ onClose, onDone }) {
       const items = [];
       for (const f of files) {
         const small = await shrink(f);
-        const b = await upload(`photos/${small.name}`, small, { access: 'public', handleUploadUrl: '/api/upload' });
+        const b = await upload(`photos/${small.name}`, small, {
+          access: 'public',
+          handleUploadUrl: '/api/upload',
+        });
         items.push({ url: b.url, type: small.type.startsWith('video') ? 'video' : 'image' });
         setDone(items.length);
       }
@@ -168,7 +241,7 @@ function UploadSheet({ onClose, onDone }) {
       if (!r.ok) throw new Error((await r.json()).error || 'Could not save post');
       onDone(items.length);
     } catch (e) {
-      setErr(e.message || 'Upload failed, please try again');
+      setErr(e.message || 'Upload failed, please try again.');
       setBusy(false);
     }
   }
@@ -180,7 +253,8 @@ function UploadSheet({ onClose, onDone }) {
         <input ref={input} type="file" accept="image/*,video/*" multiple hidden
           onChange={(e) => setFiles([...files, ...e.target.files].slice(0, 30))} />
         <div className="drop" onClick={() => input.current.click()}>
-          Tap to choose photos or videos<br /><small>Up to 30 per post</small>
+          Tap to choose photos or videos<br />
+          <small>Up to 30 per post</small>
         </div>
         {previews.length > 0 && (
           <div className="thumbs">
@@ -189,15 +263,19 @@ function UploadSheet({ onClose, onDone }) {
               : <img key={p.url} src={p.url} alt="" />)}
           </div>
         )}
-        <input type="text" placeholder="Your name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
-        <textarea rows={2} placeholder="Say something about your photos (optional)" value={message} onChange={(e) => setMessage(e.target.value)} />
+        <input type="text" placeholder="Your name (optional)" value={name}
+          onChange={(e) => setName(e.target.value)} />
+        <textarea rows={2} placeholder="Say something about your photos (optional)"
+          value={message} onChange={(e) => setMessage(e.target.value)} />
         {busy && (
           <>
             <div className="bar"><i style={{ width: `${(done / files.length) * 100}%` }} /></div>
-            <small>Wrapping your photos with love 🎀 {done} of {files.length} — please keep this page open</small>
+            <small style={{ color: 'var(--muted)', display: 'block', marginTop: 6 }}>
+              Uploading {done} of {files.length} — please keep this page open
+            </small>
           </>
         )}
-        {err && <p style={{ color: '#b3261e' }}>{err}</p>}
+        {err && <p style={{ color: 'var(--red)', fontSize: '.88rem' }}>{err}</p>}
         <button className="primary" disabled={!files.length || busy} onClick={submit}>
           {busy ? 'Uploading…' : `Share ${files.length || ''} photo${files.length === 1 ? '' : 's'}`}
         </button>
