@@ -136,6 +136,17 @@ button { font: inherit; cursor: pointer; }
   transition: color .15s;
 }
 .like.on { color: var(--red); }
+.download-btn {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--pink-d);
+  border-radius: 8px;
+  padding: 3px 10px;
+  font-size: .78rem;
+  font-weight: 600;
+  transition: background .15s, color .15s;
+}
+.download-btn:hover { background: var(--pink-l); border-color: var(--pink); }
 .delete-btn {
   margin-left: auto;
   background: none;
@@ -148,7 +159,6 @@ button { font: inherit; cursor: pointer; }
   transition: background .15s, color .15s;
 }
 .delete-btn:hover { background: #fce7f3; color: var(--red); border-color: var(--pink); }
-
 /* ── Upload sheet ── */
 .sheet-bg {
   position: fixed; inset: 0;

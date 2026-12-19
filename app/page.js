@@ -60,6 +60,22 @@ export default function Home() {
     setTimeout(() => setToast(''), 3500);
   }
 
+  async function downloadAll(post) {
+    for (const item of post.items) {
+      const res = await fetch(item.url);
+      const blob = await res.blob();
+      const ext = item.type === 'video' ? 'mp4' : 'jpg';
+      const filename = `${post.name}-${Date.now()}.${ext}`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      // small delay between files so browser doesn't block multiple downloads
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+
   return (
     <>
       <section className="hero">
@@ -91,6 +107,9 @@ export default function Home() {
             <div className="post-actions">
               <button className={`like ${liked[p.id] ? 'on' : ''}`} onClick={() => like(p.id)}>
                 {liked[p.id] ? '♥' : '♡'} {p.likes}
+              </button>
+              <button className="download-btn" onClick={() => downloadAll(p)}>
+                Download
               </button>
               <button className="delete-btn" onClick={() => setDelTarget(p.id)}>
                 Delete
