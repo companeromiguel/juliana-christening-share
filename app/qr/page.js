@@ -10,13 +10,13 @@ export default function QR() {
   return (
     <div style={{ textAlign: 'center', padding: 20 }}>
       <div className="card">
-        <small style={{ letterSpacing: '.3em' }}>SHARE</small>
-        <div className="t">The joy</div>
-        {url && <QRCodeSVG value={url} size={190} />}
-        <p style={{ fontSize: 11, letterSpacing: '.1em', marginTop: 14 }}>
-          SCAN TO SHARE YOUR PHOTOS WITH US!
+        <small style={{ letterSpacing: '.3em', color: '#be185d' }}>🕊️ CHRISTENING 🕊️</small>
+        <div className="t">{COUPLE}</div>
+        {url && <QRCodeSVG value={url} size={190} fgColor="#be185d" />}
+        <p style={{ fontSize: 11, letterSpacing: '.1em', marginTop: 14, color: '#be185d' }}>
+          SCAN TO SHARE YOUR PHOTOS WITH US! 📷
         </p>
-        <p style={{ fontFamily: 'serif', fontStyle: 'italic' }}>{COUPLE}</p>
+        <p style={{ fontFamily: 'serif', fontStyle: 'italic', color: '#9d6b7e' }}>With love 🌸</p>
       </div>
       <button className="primary noprint" style={{ maxWidth: 320 }} onClick={() => window.print()}>
         Print card

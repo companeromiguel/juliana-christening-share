@@ -72,12 +72,12 @@ export default function Home() {
       <section className="hero">
         <h1>{COUPLE}</h1>
         <div className="date">CHRISTENING{DATE ? ' · ' + DATE.toUpperCase() : ''}</div>
-        <div className="count">{count} photos collected</div>
-        <button className="cta" onClick={() => setOpen(true)}>＋ Share your photos</button>
+        <div className="count">{count} photo{count !== 1 ? 's' : ''} shared 🌸</div>
+        <button className="cta" onClick={() => setOpen(true)}>📷 Share your photos</button>
       </section>
 
       <main className="wrap">
-        {!posts.length && <div className="empty">No photos yet — be the first to share one 💚</div>}
+        {!posts.length && <div className="empty">No photos yet — be the first to share one! 🌸</div>}
         {posts.map((p) => (
           <article className="post" key={p.id}>
             <div className="post-h">
@@ -194,7 +194,7 @@ function UploadSheet({ onClose, onDone }) {
         {busy && (
           <>
             <div className="bar"><i style={{ width: `${(done / files.length) * 100}%` }} /></div>
-            <small>Wrapping your photos with love… {done} of {files.length} — please keep this page open</small>
+            <small>Wrapping your photos with love 🎀 {done} of {files.length} — please keep this page open</small>
           </>
         )}
         {err && <p style={{ color: '#b3261e' }}>{err}</p>}
